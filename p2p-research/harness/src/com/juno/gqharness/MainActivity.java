@@ -23,6 +23,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -43,6 +44,12 @@ public final class MainActivity extends Activity {
     private static final int PORT = 18777;
 
     private File dir;
+    /* The emulator can recreate this activity mid-boot (configuration
+       change while the rig settles). A second instance must NOT start a
+       second worker: its bind fails EADDRINUSE and its FATAL/DONE lines
+       poison the shared status file, which used to make the host tear
+       the rig down while the first worker was mid-session (2026-12-02). */
+    private static final AtomicBoolean WORKER_STARTED = new AtomicBoolean();
     private final AtomicLong liveBytes = new AtomicLong();
     private final AtomicInteger liveFrames = new AtomicInteger();
     private final AtomicInteger photoCount = new AtomicInteger();
@@ -57,6 +64,10 @@ public final class MainActivity extends Activity {
         tv.setText("gq harness running");
         setContentView(tv);
         dir = getFilesDir();
+        if (!WORKER_STARTED.compareAndSet(false, true)) {
+            Log.i(TAG, "duplicate activity instance; worker already running");
+            return;
+        }
         Thread t = new Thread(this::run, "gq-worker");
         t.setDaemon(true);
         t.start();
@@ -87,6 +98,14 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static ServerSocket bindSocket() throws Exception {
+        ServerSocket ss = new ServerSocket();
+        ss.setReuseAddress(true);
+        ss.bind(new java.net.InetSocketAddress(
+                InetAddress.getByName("127.0.0.1"), PORT), 1);
+        return ss;
+    }
+
     private void run() {
         try {
             runInner();
@@ -99,7 +118,7 @@ public final class MainActivity extends Activity {
     private void runInner() throws Exception {
         // 1. Wait for credentials from the host feeder (loopback only).
         String did, intstr, key;
-        try (ServerSocket ss = new ServerSocket(PORT, 1, InetAddress.getByName("127.0.0.1"))) {
+        try (ServerSocket ss = bindSocket()) {
             ss.setSoTimeout(300000);
             status("LISTENING port=" + PORT);
             try (Socket s = ss.accept();

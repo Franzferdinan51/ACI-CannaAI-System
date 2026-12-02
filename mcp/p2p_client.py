@@ -623,11 +623,29 @@ def snapshot(dev_id=None, dest_dir=None):
         creds = None  # drop our copy; the harness holds its own in RAM
 
         deadline = time.time() + CAPTURE_TIMEOUT_S
+        loop_start = time.time()
         while time.time() < deadline:
             status_text = _harness_status(adb)
-            if "\n" in status_text and " DONE" in status_text:
+            # Terminal markers (DONE/FATAL) only count when they come
+            # AFTER "CREDS received": a duplicate activity instance
+            # spawned by an emulator config-change recreation used to
+            # write FATAL+DONE into the shared status file within ~1 s,
+            # while the primary worker was still mid-session — breaking
+            # on those lines tore down healthy rigs (2026-12-02). The
+            # harness now guards against duplicate workers, and this
+            # ordering check is the belt-and-braces on the host side.
+            creds_idx = status_text.rfind("CREDS received")
+            done_idx = status_text.rfind(" DONE")
+            fatal_idx = status_text.rfind("FATAL")
+            if creds_idx >= 0 and (done_idx > creds_idx
+                                   or fatal_idx > creds_idx):
                 break
-            if "CONNECT_FAILED" in status_text or "FATAL" in status_text:
+            if "CONNECT_FAILED" in status_text:
+                break
+            if creds_idx < 0 and (done_idx >= 0 or fatal_idx >= 0) \
+                    and time.time() - loop_start > 30:
+                # No credentials ever landed and a worker already died —
+                # genuine early failure, don't wait out the full timeout.
                 break
             time.sleep(3)
         codes = _parse_status(status_text)
