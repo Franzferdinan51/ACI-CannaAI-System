@@ -32,6 +32,34 @@ tent; CannaAI is the brain that turns the readings into decisions. Each
 works alone, but they were built for each other and run together in
 production.
 
+## Latest updates — December 2026
+
+- **On-demand snapshot rig reliability fix (2026-12-02, commit
+  4359b0d6).** The emulator recreates the harness activity mid-boot; the
+  duplicate instance's worker failed its credential-port bind and wrote
+  FATAL + DONE into the shared status file, and the client's wait loop
+  tore the rig down while the primary worker was mid-session. Fixed with
+  a WORKER_STARTED guard + SO_REUSEADDR in the harness and by only
+  treating DONE/FATAL as terminal after "CREDS received" in
+  `mcp/p2p_client.py`. Live-verified: snapshot succeeds end-to-end,
+  connect 0 in 1.2 s, ~75 s total. Full write-up: the final section of
+  [docs/SPECTRON-IPC.md](docs/SPECTRON-IPC.md) and the Juno skill.
+- **CannaAI companion app — current production state (through
+  2026-12-05).** The CannaAI repo this system feeds is at Wave 34. The
+  changes that matter to this side of the stack: the vision prompt was
+  de-primed (a healthy worked example replaces the magnesium one that
+  every model kept copying) with a JSON-only retry on unstructured
+  responses (Wave 32); the pinned vision model now self-loads when it
+  is catalogued but unloaded (2026-12-03), and the pin itself is the
+  locally tuned `minicpm-v-4.7-1b-hemp-agri-v3`; native browser
+  confirm/prompt dialogs were replaced with in-app dialogs (Wave 34).
+- **Grow-check stage sync (2026-12-05).** The twice-daily grow checks
+  that run on this system's data now sync each plant's growth-stage
+  record in CannaAI against the stage actually observed, verify by
+  read-back, and state the recorded stages in the log — added after an
+  audit found stage records still reading "seedling" four weeks after
+  seeding while the plants had moved on.
+
 The cameras were the undocumented part. Every public AC Infinity project
 covers controllers; the Spectron 3/7 had **zero** public API documentation
 — no endpoints, no photo access, nothing. The camera half of this repo

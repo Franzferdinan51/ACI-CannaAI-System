@@ -369,3 +369,23 @@ in 172 ms, main still overlay-verified 00:05:05 AM, sub still
 delivered (near-black at night — the sub cam has no IR). One earlier
 test attempt stalled at connect inside the SDK's auto-reconnect; the
 tool now saves status + logcat diagnostics on failure.
+
+## Snapshot rig reliability fix — 2026-12-02
+
+The rig later died with `FATAL BindException EADDRINUSE` on the harness
+credential port 18777. Root cause was NOT a port conflict: the emulator
+recreates the harness activity mid-boot (configuration change), the
+duplicate instance's worker failed its bind and wrote FATAL + DONE into
+the shared status.txt, and p2p_client's wait loop broke on those lines
+within ~1 s — tearing down the rig while the PRIMARY worker was
+mid-session (one run died pre-INIT, the other mid-connect). Fixes,
+live-verified 2026-12-02 (snapshot success, connect 0 in 1.2 s, 75 s
+total): (1) harness MainActivity has a static AtomicBoolean
+WORKER_STARTED guard — a duplicate activity instance starts no worker
+and writes nothing — plus SO_REUSEADDR on the bind; (2) p2p_client's
+capture loop only treats DONE/FATAL as terminal when they appear AFTER
+"CREDS received" in the status text. If the bind error ever returns,
+check for duplicate-activity status lines before hunting for a process
+holding the port — nothing on the host ever held 18777. The code fix
+shipped in commit 4359b0d6; this section and the agent skill now carry
+the write-up that commit was missing.

@@ -118,6 +118,23 @@ client (dalinicus/homeassistant-acinfinity). Built 2026-11-03.
   test, and returns both cameras' stills. On failure it returns
   {available:false, status:"failed", detail:…} with the SDK codes and
   saves diagnostics — an occasional connect stall is possible.
+  **FIXED 2026-12-02 ("fix it, we are supposed to have on-demand
+  photo"):** the rig died with `FATAL BindException EADDRINUSE`
+  on the harness credential port 18777. Root cause was NOT a port
+  conflict: the emulator recreates the harness activity mid-boot
+  (configuration change), the duplicate instance's worker failed its
+  bind and wrote FATAL + DONE into the shared status.txt, and
+  p2p_client's wait loop broke on those lines within ~1 s — tearing
+  down the rig while the PRIMARY worker was mid-session (one run died
+  pre-INIT, the other mid-connect). Fixes, live-verified (snapshot
+  success, connect 0 in 1.2 s, 75 s total): (1) harness MainActivity
+  has a static AtomicBoolean WORKER_STARTED guard — a duplicate
+  activity instance starts no worker and writes nothing — plus
+  SO_REUSEADDR on the bind; (2) p2p_client's capture loop only treats
+  DONE/FATAL as terminal when they appear AFTER "CREDS received" in
+  the status text. If the bind error ever returns, check for
+  duplicate-activity status lines before hunting for a process
+  holding the port — nothing on the host ever held 18777.
 - Community references (ober37 API.md, both HA forks) document ZERO camera
   endpoints — this subsystem is undocumented publicly. Decompile workspace:
   Mac ~/aci-re/ (jadx 1.5.6 + out5–out10 sources).
