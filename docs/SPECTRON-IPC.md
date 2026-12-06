@@ -389,3 +389,28 @@ check for duplicate-activity status lines before hunting for a process
 holding the port — nothing on the host ever held 18777. The code fix
 shipped in commit 4359b0d6; this section and the agent skill now carry
 the write-up that commit was missing.
+
+## Main-still drop + automatic retries — 2026-12-05
+
+Observed live (Hermes, via the cannaai-system plugin): a snapshot
+attempt connected fine, the main snapshot command acked 200, then a
+RECONNECT callback (a=-12) fired ~13 s in and the main still's data
+never arrived — `SNAPSHOT photoData count=0` after the full 45 s wait —
+while the sub still, requested afterwards, arrived normally. A manual
+retry succeeded. The transfer lane for the large main still can drop
+mid-capture even when the session and the sub lane are healthy.
+
+Fixes (all live-verified the same evening; a clean run now completes
+in ~72 s with connect 0 in ~130 ms):
+1. Harness (snapshot-only mode): if the main photoData count is still
+   0 after the first wait, the snapshot command is re-issued once in
+   the same session (SNAPSHOT_RETRY lines in the status log), and the
+   canonical `SNAPSHOT photoData count=` line is printed again last.
+2. `mcp/p2p_client.py`: `_parse_status` now takes the LAST match for
+   each code, so a retry's outcome supersedes the failed first
+   attempt's lines.
+3. `mcp/server.py`: `spectron_snapshot` automatically retries the
+   whole rig once when — and only when — the failure is
+   "no main still arrived"; the result carries an `attempts` count.
+   Deterministic failures (setup, credentials, connect) are not
+   retried.

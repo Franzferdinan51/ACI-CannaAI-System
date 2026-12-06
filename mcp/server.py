@@ -468,14 +468,35 @@ def tool_spectron_snapshot(args):
     dev_id = str(args.get("dev_id") or CAMERA_DEV_ID)
     try:
         import p2p_client
-        shot = p2p_client.snapshot(dev_id, args.get("download_dir"))
-        result = {"available": True, "snapshot": shot}
+        # One automatic whole-rig retry for the known transient: the
+        # main still's transfer lane drops mid-capture (RECONNECT
+        # callback in the harness log) and no main photoData arrives,
+        # while everything else about the session was healthy. The
+        # harness already retries once in-session; if the session
+        # itself is dead, a fresh rig/session is the proven fix
+        # (2026-12-05: first attempt failed exactly this way, the
+        # manual retry succeeded). Other failures are NOT retried —
+        # they are deterministic (setup, credentials, connect).
+        shot = None
+        attempts = 0
+        last_exc = None
+        while attempts < 2:
+            attempts += 1
+            try:
+                shot = p2p_client.snapshot(dev_id, args.get("download_dir"))
+                break
+            except Exception as exc:
+                last_exc = exc
+                if "no main still arrived" not in str(exc) or attempts >= 2:
+                    raise
+        result = {"available": True, "snapshot": shot, "attempts": attempts}
         text = (
-            "snapshot captured (SDK codes: %s)\n"
+            "snapshot captured%s (SDK codes: %s)\n"
             "  main: %s (%d bytes, %sx%s)\n"
             "  sub:  %s (%d bytes, %sx%s)\n"
             "  timings: %s"
             % (
+                " on attempt %d" % attempts if attempts > 1 else "",
                 json.dumps(shot.get("sdk", {})),
                 shot["main"]["path"], shot["main"]["bytes"],
                 shot["main"].get("width"), shot["main"].get("height"),

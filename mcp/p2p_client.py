@@ -436,15 +436,21 @@ _STATUS_PATTERNS = {
 def _parse_status(text):
     codes = {}
     for key, pat in _STATUS_PATTERNS.items():
-        m = re.search(pat, text)
-        if m:
-            if not m.groups():
+        # Last match wins: the harness re-prints canonical lines after a
+        # snapshot retry (2026-12-05 main-still fix), and the retry's
+        # outcome — not the failed first attempt's — is the truth.
+        matches = re.findall(pat, text)
+        if matches:
+            if pat.endswith("enabled"):
                 codes[key] = True
             else:
+                last = matches[-1]
+                if isinstance(last, tuple):
+                    last = last[0]
                 try:
-                    codes[key] = int(m.group(1))
-                except ValueError:
-                    codes[key] = m.group(1)
+                    codes[key] = int(last)
+                except (ValueError, TypeError):
+                    codes[key] = last
     return codes
 
 

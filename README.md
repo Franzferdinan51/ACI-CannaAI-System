@@ -44,6 +44,14 @@ production.
   `mcp/p2p_client.py`. Live-verified: snapshot succeeds end-to-end,
   connect 0 in 1.2 s, ~75 s total. Full write-up: the final section of
   [docs/SPECTRON-IPC.md](docs/SPECTRON-IPC.md) and the Juno skill.
+- **Snapshot main-still drop fixed (2026-12-05 evening).** A live
+  attempt acked 200, then a RECONNECT callback killed the main still's
+  transfer lane (sub still arrived fine; manual retry succeeded). The
+  harness now re-issues the snapshot once in-session when no main
+  photoData arrives, `mcp/p2p_client.py` reads the last status match,
+  and `mcp/server.py` retries the whole rig once for exactly this
+  failure. Write-up: the final section of
+  [docs/SPECTRON-IPC.md](docs/SPECTRON-IPC.md).
 - **CannaAI companion app — current production state (through
   2026-12-05).** The CannaAI repo this system feeds is at Wave 34. The
   changes that matter to this side of the stack: the vision prompt was
