@@ -10,8 +10,7 @@ with AC Infinity gear can build the same thing:
   port and device) *and* the Spectron camera's own sensors — including
   **leaf temperature and leaf VPD** from its thermal sensor, numbers the
   official app barely surfaces.
-- **Control the room.** Port modes and values, the controller AI program,
-  schedules — the full unofficial cloud API, wrapped in one CLI.
+- **Control the room.** Port modes and values and the controller AI program through the CLI.
 - **See the plants.** Pull the Spectron's cloud photos programmatically
   (timed shots included), on a schedule, into your own pipeline.
 - **Feed your software.** A 10-minute collector keeps a local JSON feed
@@ -80,7 +79,7 @@ decompile of the official Android app and live protocol work. See
 | Capability | How |
 |---|---|
 | Controller status (temp / RH / VPD / ports / devices) | `tools/aci.py status` |
-| Controller writes (port mode/value, AI program, schedules) | `tools/aci.py` — see the safety note |
+| Controller writes (port mode/value, AI program) | `tools/aci.py` — see the safety note |
 | Camera sensors — **leaf temp, leaf VPD**, thermal min/avg/max | the `ipc` object in the raw device list, or MCP `spectron_sensors` |
 | **Pull camera photos from the cloud** | `tools/aci-photos.py` (read the day-window warning below) |
 | Timed photos | arm Auto Photo in the official app once; pull results with `aci-photos` |
@@ -162,8 +161,8 @@ python3 tools/aci.py raw             # the camera is the `ipc` object inside
                                      # your tent controller — copy its devId
 
 # 3. Point the camera tools at YOUR camera.
-export ACI_CAMERA_DEV_ID=<your camera devId>
-export ACI_TENT_DEV_ID=<your controller devId>   # only for tools/ml-pause.py
+export ACI_CAMERA_DEV_ID="YOUR_CAMERA_DEV_ID"
+export ACI_TENT_DEV_ID="YOUR_CONTROLLER_DEV_ID"   # only for tools/ml-pause.py
 
 # 4. Use it.
 python3 tools/aci.py status
@@ -197,6 +196,8 @@ Pure-stdlib stdio MCP server — point any MCP client at it:
 ```
 
 See [mcp/README.md](mcp/README.md) for the tool list and protocol notes.
+For deferred agent calls, discover the action with `tool_search` and use
+the exact result name with `tool_call`. The table uses raw MCP IDs.
 
 ## Layout
 

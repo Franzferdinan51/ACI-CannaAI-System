@@ -17,7 +17,7 @@ under-canopy (UVC) camera land in the same log.
 Usage:
   aci-photos [--days N] [--download DIR]
 """
-import argparse, json, os, time, urllib.request, urllib.parse
+import argparse, json, os, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
 
 BASE = "https://www.acinfinityserver.com"
@@ -26,8 +26,9 @@ ET = timezone(timedelta(hours=-5))  # album queries use the camera's day;
 # ET day windows verified to return the records.
 
 def token():
-    t = json.load(open(os.path.expanduser("~/.config/aci/token.json")))
-    return t["user_id"]
+    path = os.environ.get("ACI_TOKEN_FILE") or "~/.config/aci/token.json"
+    with open(os.path.expanduser(path)) as file:
+        return json.load(file)["user_id"]
 
 def post(path, params):
     url = BASE + path + "?" + urllib.parse.urlencode(params)
@@ -41,6 +42,8 @@ def main():
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--download", metavar="DIR", default=None)
     a = ap.parse_args()
+    if not CAM:
+        ap.error("set ACI_CAMERA_DEV_ID to the camera devId from aci raw")
     today = datetime.now(ET).replace(hour=0, minute=0, second=0,
                                       microsecond=0)
     found = {}

@@ -13,7 +13,7 @@ client (dalinicus/homeassistant-acinfinity). Built 2026-11-03.
 ## Setup state
 
 - Tool: `~/ac-infinity-tools/aci.py` on the Mac (master: `~/workspace/ac-infinity-tools/`), wrapper `~/bin/aci`. Stdlib-only; runs on /usr/bin/python3.
-- Auth: DONE 2026-11-03 (his password was right first try). `~/bin/aci-login` — ONE interactive run in a Mac Terminal. Prompts for the AC Infinity email/password, stores ONLY the account token at `~/.config/aci/token.json` (600). Password never stored. If the token ever dies, re-run it. His account email is his Gmail (you@example.com); the password is AC Infinity's own, not the Gmail password.
+- Auth setup: `~/bin/aci-login` — ONE interactive run in a Mac Terminal. Prompts for the AC Infinity email/password, stores ONLY the account token at `~/.config/aci/token.json` (600). Password never stored. If the token ever dies, re-run it.
 - **Cloud sync lag on writes is real**: a mode write can read back stale for ~1 min (the `set` command polls up to ~90s before believing the result). Don't judge a write by an instant re-read.
 - **The AI program is the real pause layer — RESOLVED 2026-11-03** by decompiling the official app (v2.1.1, jadx): AI controllers run an "ML" program (GET `/api/dev/ml/byDevId/{devId}`) whose `state` field is the switch — **0 = paused, 1 = AI running, 2 = TentWork session** (a timed work burst; when its countdown ends the program settles into state 1, it does NOT go back to paused). While the program runs (state 1/2) it overrides port modes entirely — port OFF/AUTO writes read back fine but change nothing physical. The app flips state by POSTing the whole record to `POST /api/dev/ml` as a form field map containing ONLY the NetMlInfo wire fields (lists ride as the `portDetailsStr`/`portSensorsStr` JSON companions); echoing the GET record verbatim is rejected with code 999999. `aci pause`/`aci on` implement exactly this and verify state + watched settings after the write. Ground truth is still physical: port levels in `aci status` (the `speak` field) or the author' eyes — never a mode read-back. History: setting ports OFF→AUTO on 2026-11-03 did nothing because the program was dormant at state 0; the morning's "paused" tent was that dormant state.
 - His tent controller is devType 20 (Controller AI+) → the modeAndSetting PUT path; the Clone Chamber is devType 11 → addDevMode path.
@@ -39,6 +39,11 @@ client (dalinicus/homeassistant-acinfinity). Built 2026-11-03.
 - **3x3 Tent** (code H-TENTCODE): port 1 Grow Light, 2 Fan, 3 Exhaust Fan, 4 Humidifier (5/7/8 unused, 6 unconfigured as of Oct 2026).
 - **Clone Chamber** (code G-CHAMBERCODE): Grow Light + Growlight + spares; its sensors have historically read dashes (no probe data).
 - 2026-11-03 end state: tent AI woken via TentWork (verified physically running + WeedCam photo), then **paused again at the author' order** (no plants in the tent right now) — state 0, all ports level 0, program targets intact (70–80°F, 30–50% RH, VPD 0.80–1.20, ports 1,2,3,4,6).
+
+For raw MCP, use the listed IDs in `tools/call`. With deferred tool
+discovery, run `tool_search` for the action and invoke the exact name it
+returns (including its namespace) via `tool_call`. The native Hermes
+`cannaai-system` plugin uses separate names.
 
 ## Spectron 7 camera (set up by the author 2026-11-16)
 
@@ -138,7 +143,7 @@ client (dalinicus/homeassistant-acinfinity). Built 2026-11-03.
 - Community references (ober37 API.md, both HA forks) document ZERO camera
   endpoints — this subsystem is undocumented publicly. Decompile workspace:
   Mac ~/aci-re/ (jadx 1.5.6 + out5–out10 sources).
-- **Full dossier: ~/workspace/ac-infinity-tools/SPECTRON-IPC.md** (endpoint
+- **Full dossier: docs/SPECTRON-IPC.md** (endpoint
   table, traps, cmd codes, P2P state, file map). Read it before deep IPC work.
 - **Photo playbook (grow checks):** run `aci-photos --days 2 --download
   ~/spectron-photos` on the Mac, pull the newest main-cam frame with

@@ -1,5 +1,7 @@
 # Spectron 7 PPPP dig — notes (2026-11-16 evening)
 
+The development notes below describe earlier stages of the snapshot implementation. See the [current MCP invocation guide](../mcp/README.md) for the shipped tool.
+
 Goal: open a direct P2P session to the author' Spectron 7 from the Mac Studio,
 as groundwork for on-demand snapshots. Read-only probing only.
 NO camera credentials (DID/license/key/init-string/crcKey) are stored here —

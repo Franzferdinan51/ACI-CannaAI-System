@@ -18,7 +18,7 @@ skill is your working copy so you can do the same reads if Juno is cut off.
   device's `ipc` object — see below).
 - `~/bin/aci-photos [--days N] [--download DIR]` — list/download Spectron 7
   photos from the cloud (see photo rules below).
-- Auth: token at ~/.config/aci/token.json (keys: `user_id`, `email`). If API
+- Auth: token at ~/.config/aci/token.json (key: `user_id`). If API
   calls return 403, the token died — tell the author; re-login is
   `~/bin/aci-login` (interactive, his password — never ask him to paste it
   to you in chat; he runs it in Terminal).
@@ -33,9 +33,14 @@ skill is your working copy so you can do the same reads if Juno is cut off.
 - The tent runs an AI program that overrides port modes while active;
   `aci ml tent` shows its state (0 paused / 1 running / 2 TentWork).
 
+For raw MCP, use the listed IDs in `tools/call`. With deferred tool
+discovery, run `tool_search` for the action and invoke the exact name it
+returns (including its namespace) via `tool_call`. The native Hermes
+`cannaai-system` plugin uses separate names.
+
 ## Spectron 7 camera (set up 2026-11-16)
 
-- UIS child of the 3x3 Tent controller; devType 10001, devId …710774.
+- UIS child of the 3x3 Tent controller; devType 10001. Use your configured camera ID.
   It does NOT appear in `aci controllers`/`aci status`.
 - Sensors: in `aci raw`, the tent device's `ipc` object (×100 ints):
   thermalCenter = leaf temp °C×100 (mirrored in insideTempF), thermalAvg/

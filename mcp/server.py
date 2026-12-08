@@ -9,7 +9,7 @@ Read-only by design: every tool only reads from the AC Infinity cloud API.
 There are no control/write tools.
 
 Cloud API: https://www.acinfinityserver.com (the same unofficial API the
-AC Infinity mobile app uses; see ../SPECTRON-IPC.md for the full dossier).
+AC Infinity mobile app uses; see ../docs/SPECTRON-IPC.md for the full dossier).
 Auth: header `token` = the `user_id` value in the token file
 (env ACI_TOKEN_FILE, default ~/.config/aci/token.json). The token is read
 at runtime on each call and is NEVER printed or logged.
@@ -310,6 +310,8 @@ def find_camera(controllers, dev_id=None):
         ipc = c.get("ipc")
         if isinstance(ipc, dict) and str(ipc.get("devId")) == want:
             return c, ipc
+    if want:
+        raise ACIError("requested Spectron camera was not found")
     # Fallback: any ipc object at all (single-camera account).
     for c in controllers:
         ipc = c.get("ipc")
@@ -390,6 +392,9 @@ def tool_spectron_photos(args):
         raise ACIError("days must be between 1 and 31")
     download_dir = args.get("download_dir") or None
     dev_id = str(args.get("dev_id") or CAMERA_DEV_ID)
+    if not dev_id:
+        _, camera = find_camera(get_controllers(token))
+        dev_id = str(camera["devId"])
 
     today = datetime.now(ET).replace(hour=0, minute=0, second=0, microsecond=0)
     found = {}
@@ -468,6 +473,9 @@ def tool_spectron_snapshot(args):
     dev_id = str(args.get("dev_id") or CAMERA_DEV_ID)
     try:
         import p2p_client
+        if not dev_id:
+            _, camera = find_camera(get_controllers(load_token()))
+            dev_id = str(camera["devId"])
         # One automatic whole-rig retry for the known transient: the
         # main still's transfer lane drops mid-capture (RECONNECT
         # callback in the harness log) and no main photoData arrives,
@@ -479,14 +487,12 @@ def tool_spectron_snapshot(args):
         # they are deterministic (setup, credentials, connect).
         shot = None
         attempts = 0
-        last_exc = None
         while attempts < 2:
             attempts += 1
             try:
                 shot = p2p_client.snapshot(dev_id, args.get("download_dir"))
                 break
             except Exception as exc:
-                last_exc = exc
                 if "no main still arrived" not in str(exc) or attempts >= 2:
                     raise
         result = {"available": True, "snapshot": shot, "attempts": attempts}
@@ -665,7 +671,7 @@ def handle(msg):
             return _result(req_id, {
                 "content": [{"type": "text", "text": text}],
                 "structuredContent": structured,
-                "isError": False,
+                "isError": structured.get("available") is False and structured.get("status") == "failed",
             })
         except Exception as exc:
             log("tool %s failed: %s" % (name, exc))
@@ -694,6 +700,10 @@ def main():
             msg = json.loads(line)
         except ValueError:
             out.write(json.dumps(_error(None, -32700, "parse error")) + "\n")
+            out.flush()
+            continue
+        if not isinstance(msg, dict):
+            out.write(json.dumps(_error(None, -32600, "invalid request")) + "\n")
             out.flush()
             continue
         try:

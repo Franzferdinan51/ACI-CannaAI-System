@@ -9,3 +9,7 @@ __pycache__/
 # local photos pulled from your own camera
 spectron-photos/
 *.jpg
+
+# Snapshot build output and local diagnostics
+/mcp/rig/
+/p2p-research/harness/build/

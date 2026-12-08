@@ -5,7 +5,7 @@ A Model Context Protocol (MCP) server for the author' AC Infinity gear — the
 to the AC Infinity cloud API (`https://www.acinfinityserver.com`, the same
 unofficial API the mobile app uses).
 
-**Read-only.** Every tool only reads. There are no control/write tools.
+The tools do not change controller settings. Photo tools can write local JPEGs.
 
 **Zero dependencies.** Pure Python standard library — the MCP stdio
 handshake (JSON-RPC 2.0, newline-delimited) is implemented in `server.py`
@@ -14,16 +14,16 @@ including the macOS system python. See `requirements.txt` (it's empty on
 purpose).
 
 Full API dossier (endpoint contract, photo-window traps, P2P state):
-`../SPECTRON-IPC.md`.
+[Spectron IPC dossier](../docs/SPECTRON-IPC.md).
 
 ## Files
 
 | File | What |
 |---|---|
 | `server.py` | The MCP server (self-contained at runtime). |
-| `p2p_client.py` | On-demand snapshot rig: boots an ephemeral Android emulator on the Mac, runs the vendor's own SDK via the harness in `rig/harness/`, captures main + sub stills. Credentials are fed in-process only. |
-| `rig/harness/` | The GQ harness (APK sources + build.sh + credential feeder) driven by `p2p_client.py`. Full recipe: `../../spectron-pppp/harness/README.md`. |
-| `tests/test_mcp.py` | Stdio test client: initialize + tools/list + tools/call, prints responses. |
+| `p2p_client.py` | Runs the snapshot rig and captures the main and sub-camera stills. |
+| [`../p2p-research/harness/`](../p2p-research/harness/README.md) | Harness sources and host prerequisites. An existing deployment can also supply the harness at `mcp/rig/harness/`. |
+| `tests/test_mcp.py` | Stdio test client for initialize, tools/list and tools/call. |
 
 ## Auth
 
@@ -39,14 +39,25 @@ every call (never printed or logged):
 python3 server.py            # speaks MCP on stdin/stdout; logs to stderr
 ```
 
-Smoke test (needs a valid token file — on the Mac it just works):
+Check registration without calling any device. Live calls need a token,
+and live snapshots also need the host prerequisites above.
 
 ```sh
+python3 tests/test_mcp.py --list-only
 python3 tests/test_mcp.py                 # all four tools
 python3 tests/test_mcp.py spectron_sensors
 ```
 
 ## Tools
+
+The names below are raw MCP IDs for `tools/call`. If your agent uses
+deferred discovery, search for the action with `tool_search` and pass the
+exact returned name (for example, an `mcp__...` name) to `tool_call`.
+The namespace comes from the client registration. The native Hermes
+`cannaai-system` plugin has its own distinct tool IDs.
+
+Camera tools use an explicit `dev_id` first, then `ACI_CAMERA_DEV_ID`.
+If neither is set, the server discovers the camera from the account.
 
 ### `aci_status` — no arguments
 All controllers: inside/outside readings (temp °F, %RH, VPD) + each port's
@@ -81,7 +92,8 @@ sub-camera still (1920×1080). The rig is torn down afterwards; nothing
 is left running. Slow: ~1–5 min including rig setup and boot. Returns
 local JPEG paths, byte counts, dimensions, the exact SDK return codes,
 and phase timings; failures return `{available: false,
-status: "failed", detail: …}` with the failing step and SDK codes.
+status: "failed", detail: …}` with the failing step and SDK codes, and MCP
+sets `isError: true`.
 SDK-triggered stills are session-only — they do not appear in the
 cloud photo log (`spectron_photos`).
 

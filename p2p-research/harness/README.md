@@ -1,5 +1,7 @@
 # GQ harness — genuine-SDK Spectron session (WORKING, 2026-11-16 late)
 
+The development notes below describe earlier stages of the snapshot implementation. See the [current MCP invocation guide](../../mcp/README.md) for the shipped tool.
+
 Runs the vendor's own `libgqipcsdk.so` (extracted from the AC Infinity app
 v2.1.1) inside a minimal Android harness and replays the app's exact JNI
 call sequence. Result: live P2P session, live HEVC stream, and on-demand

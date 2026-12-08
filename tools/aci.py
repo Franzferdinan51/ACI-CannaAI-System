@@ -157,9 +157,9 @@ def _request(method, path, data=None, token=None, min_version=False):
         with urllib.request.urlopen(req, timeout=15) as resp:
             payload = json.loads(resp.read().decode())
     except Exception as exc:  # network, HTTP, JSON
-        raise ACIError("request to %s failed: %s" % (path, exc))
+        raise ACIError("request to %s failed: %s" % (path.split("?", 1)[0], exc))
     if payload.get("code") != 200:
-        raise ACIError("API error on %s: %s" % (path, json.dumps(payload)[:300]))
+        raise ACIError("API error on %s (code %s)" % (path.split("?", 1)[0], payload.get("code")))
     return payload
 
 
@@ -562,11 +562,13 @@ def cmd_set(token, match, port, overrides):
     # before believing either success or failure.
     import time
 
-    want_at = overrides.get("atType")
+    wants = {key: overrides[key] for key in ("atType", "onSpead") if key in overrides}
     after = {}
     for attempt in range(7):
         after = get_mode_settings(token, dev_id, port)
-        if want_at is None or after.get("atType") == want_at:
+        if c.get("devType") in AI_CONTROLLER_TYPES:
+            after = {**(after.get("devSetting") or {}), **after}
+        if all(after.get(key) == value for key, value in wants.items()):
             break
         if attempt < 6:
             time.sleep(15)
@@ -578,12 +580,8 @@ def cmd_set(token, match, port, overrides):
             after.get("onSpead"),
         )
     )
-    if want_at is not None and after.get("atType") != want_at:
-        print(
-            "WARNING: read-back still shows atType %s after ~90s - "
-            "the write may not have taken" % after.get("atType"),
-            file=sys.stderr,
-        )
+    if any(after.get(key) != value for key, value in wants.items()):
+        raise ACIError("requested port settings were not confirmed after ~90s")
 
 
 def main(argv):
@@ -616,7 +614,15 @@ def main(argv):
             i = 0
             while i < len(args):
                 if args[i] == "--level":
-                    overrides["onSpead"] = int(args[i + 1])
+                    if i + 1 == len(args):
+                        raise ACIError("--level needs an integer between 0 and 10")
+                    try:
+                        level = int(args[i + 1])
+                    except ValueError:
+                        raise ACIError("--level needs an integer between 0 and 10")
+                    if not 0 <= level <= 10:
+                        raise ACIError("--level needs an integer between 0 and 10")
+                    overrides["onSpead"] = level
                     i += 2
                 elif args[i] == "--on":
                     overrides["atType"] = 2

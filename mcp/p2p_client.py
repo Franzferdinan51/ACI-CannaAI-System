@@ -10,7 +10,7 @@ call whose credential is the COMPOSITE `intstr + ":" + key` with flags
 122, exactly as the app's SmartCameraViewModel/GqPlayer pass them.
 
 This module runs that library the way the solving run did
-(~/workspace/spectron-pppp/harness/README.md is the full recipe):
+(../p2p-research/harness/README.md is the full recipe):
 
   1. preflight (token file, SDK library, tools, free memory)
   2. ephemeral rig: RAM disk -> Android SDK root (cmdline-tools copied
@@ -83,6 +83,8 @@ ADB_CANDIDATES = ["/opt/homebrew/bin/adb",
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIG_DIR = os.path.join(HERE, "rig")
 HARNESS_DIR = os.path.join(RIG_DIR, "harness")
+if not os.path.isfile(os.path.join(HARNESS_DIR, "build.sh")):
+    HARNESS_DIR = os.path.normpath(os.path.join(HERE, "..", "p2p-research", "harness"))
 HARNESS_APK = os.path.join(HARNESS_DIR, "build", "gqharness.apk")
 HARNESS_DEX = os.path.join(HARNESS_DIR, "build", "classes.dex")
 DEFAULT_DEST_DIR = os.path.expanduser("~/spectron-photos")
@@ -326,6 +328,7 @@ def _build_apk():
 
 
 def _boot_emulator(adb):
+    os.makedirs(RIG_DIR, exist_ok=True)
     emulator = os.path.join(RIG_SDK_ROOT, "emulator", "emulator")
     log_path = os.path.join(RIG_DIR, "emulator.log")
     env = dict(os.environ)

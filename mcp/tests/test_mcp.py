@@ -4,11 +4,10 @@
 Spawns server.py, sends initialize + notifications/initialized +
 tools/list + tools/call for each tool named on the command line
 (default: spectron_sensors spectron_photos spectron_snapshot aci_status),
-and prints every response as pretty JSON. Exit code 0 only if initialize
-succeeds, tools/list contains all four tools, and no requested call
-returns a JSON-RPC error.
+and prints each response's status. Exit code 0 only if initialize
+succeeds, tools/list contains all four tools, and every requested call succeeds.
 
-Usage: python3 test_mcp.py [tool ...]
+Usage: python3 test_mcp.py [--list-only | tool ...]
 Env:   MCP_SERVER_PYTHON (default: sys.executable),
        MCP_SERVER_PATH (default: ../server.py relative to this file)
 """
@@ -27,10 +26,12 @@ EXPECTED_TOOLS = {"aci_status", "spectron_sensors", "spectron_photos",
 def main():
     calls = sys.argv[1:] or ["spectron_sensors", "spectron_photos",
                              "spectron_snapshot", "aci_status"]
+    if calls == ["--list-only"]:
+        calls = []
     proc = subprocess.Popen(
         [PYTHON, SERVER],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, bufsize=1,
+        text=True, bufsize=1,
     )
     seq = [0]
 
@@ -46,8 +47,6 @@ def main():
         if not line:
             raise RuntimeError("server closed stdout on %s" % method)
         resp = json.loads(line)
-        print("=== %s ->" % method)
-        print(json.dumps(resp, indent=1)[:4000])
         return resp
 
     ok = True
@@ -76,16 +75,16 @@ def main():
     for name in calls:
         resp = request("tools/call", {"name": name,
                                       "arguments": args_for.get(name, {})})
-        if "error" in resp:
-            print("FAIL: %s returned a JSON-RPC error" % name)
+        result = resp.get("result")
+        if "error" in resp or not isinstance(result, dict) or result.get("isError"):
+            print("FAIL: %s returned an error" % name)
             ok = False
+        else:
+            print("PASS: %s" % name)
 
     proc.stdin.close()
     proc.wait(timeout=10)
-    err = proc.stderr.read()
-    if err.strip():
-        print("--- server stderr ---")
-        print(err[:2000])
+    ok = ok and proc.returncode == 0
     print("RESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
